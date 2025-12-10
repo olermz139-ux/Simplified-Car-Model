@@ -1,0 +1,161 @@
+import matplotlib.pyplot as plt
+import numpy as np
+import math
+from scipy.integrate import odeint
+from numpy.fft import fft, ifft
+from sympy import DiracDelta
+from scipy.integrate import solve_ivp
+############ Define parameters
+kcs = 350000
+#kcs = 25749 # Car seat stiffness
+ks = 3500000
+# ks = 156419.5 # Car stiffness
+mc = 1500 # Mass car
+ms = 20 # Mass seat
+mps = 100 # Mass seat + mass person
+cs = 1000 # Seat damper
+ccs = 1000 # Car damper
+g = 9.81 # Gravitational constant
+w = 2*math.pi #Frequency in Hz
+A = 0.05 #Amplitude in meters
+#NatFreq = math.sqrt(k/m)"
+# Initial Conditions"
+x0 = [0, 0, 0, 0, 0, 0]
+# Sampling Rate
+sr = 100
+
+# Sampling Interval (step size)
+ts = 1.0/sr
+
+# Time Vector
+t = np.arange(0,20,ts)
+############ Write EOM in state space form, matrix of system properties
+
+#UNIT IMPULSE SCENARIO no gravity included
+def dx_dt(x, t):
+ if t<=0.01:
+ F = 1
+ else:
+ F = 0
+ return [x[1], ((-2*ks - 2*kcs)/mc)*x[0] + ((-2*cs - 2*ccs)/mc)*x[1] + (kcs/mc)*x[2] +
+(ccs/mc)*x[3] + (kcs/mc)*x[4] + (ccs/mc)*x[5] + ((2*ks*F)/mc), x[3], (kcs/mps)*x[0] +
+(ccs/mps)*x[1] + (-kcs/mps)*x[2] + (-ccs/mps)*x[3], x[5], (kcs/ms)*x[0] + (ccs/ms)*x[1] + (-
+kcs/ms)*x[4] + (-ccs/ms)*x[5]]
+#STEADY STATE SCENARIO no gravity included
+def dxx_dt(x, t):
+ return [x[1], ((-2*ks - 2*kcs)/mc)*x[0] + ((-2*cs - 2*ccs)/mc)*x[1] + (kcs/mc)*x[2] +
+(ccs/mc)*x[3] + (kcs/mc)*x[4] + (ccs/mc)*x[5] -g, x[3], (kcs/mps)*x[0] + (ccs/mps)*x[1] + (-
+kcs/mps)*x[2] + (-ccs/mps)*x[3] - g, x[5], (kcs/ms)*x[0] + (ccs/ms)*x[1] + (-kcs/ms)*x[4] + (-
+ccs/ms)*x[5] - g]
+#SINE WAVE INPUT no gravity included
+def dx1_dt(x, t):
+S = A*math.sin(w*t)
+ Sdot = w*A*math.cos(w*t)
+ return [x[1], ((-2*ks - 2*kcs)/mc)*x[0] + ((-2*cs - 2*ccs)/mc)*x[1] + (kcs/mc)*x[2] +
+(ccs/mc)*x[3] + (kcs/mc)*x[4] + (ccs/mc)*x[5] + ((2*ks*S)/mc) + ((2*cs*Sdot)/mc), x[3],
+(kcs/mps)*x[0] + (ccs/mps)*x[1] + (-kcs/mps)*x[2] + (-ccs/mps)*x[3], x[5], (kcs/ms)*x[0] +
+(ccs/ms)*x[1] + (-kcs/ms)*x[4] + (-ccs/ms)*x[5]]
+############ Integrate to solve for state vector
+zt = odeint(dx_dt, x0, t)
+ztxx = odeint(dxx_dt, x0, t)
+zt1= odeint(dx1_dt, x0, t)
+#Position car - g
+xcar = zt[:,0]
+xxcar = ztxx[:,0]
+x1car = zt1[:,0]
+
+#Position seat and person
+xseatp = zt[:,2]
+xxseatp = ztxx[:,2]
+x1seatp= zt1[:,2]
+#Position seat
+xseat = zt[:,4]
+xxseat = ztxx[:,4]
+x1seat = zt1[:,4]
+# Velocity car
+xdotcar = zt[:,1]
+x1dotcar = zt[:,1]
+# Velocity seat and person
+xdotseat = zt[:,3]
+x1dotseat = zt[:,3]
+# Velocity seat
+xdotseat = zt[:,5]
+x1dotseat = zt[:,5]
+print('Max Pulse Car = ', max(xcar))
+print('Static Car =', xxcar)
+print('Max Sine Car = ', max(x1car))
+print('')
+print('Max Pulse Seat = ', max(xseat))
+print('Static Seat = ', xxseat)
+print('Max Sine Seat = ', max(x1seat))
+print('')
+print('Max Pulse Seat + Person = ', max(xseatp))
+print('Static Seat + Person = ', xxseatp)
+print('Max Sine Seat + Person = ', max(x1seatp))
+# Plot Results Mass of Car
+plt.figure(1)
+plt.plot(t,xcar)
+plt.plot(t,xcar,color = 'r', label = 'Unit pulse car')
+plt.xlabel('t')
+plt.title("$x$")
+plt.legend()
+plt.xlim([0, 6])
+plt.figure(2)
+plt.plot(t,xxcar)
+plt.plot(t,xxcar,color = 'r', label = 'Static displacement car')
+plt.xlabel('t')
+plt.title("$x$")
+plt.legend()
+plt.xlim([0, 6])
+plt.figure(3)
+plt.plot(t,x1car)
+plt.plot(t,x1car,color = 'r', label = 'Sine input car')
+plt.xlabel('t')
+plt.title("$x$")
+plt.legend()
+plt.xlim([0, 6])
+# Plot Results mass of car seat
+plt.figure(1)
+plt.plot(t,xseat)
+plt.plot(t,xseat,color = 'b', label = 'Unit pulse seat')
+plt.xlabel('t')
+plt.title("$x$")
+plt.legend()
+plt.xlim([0, 6])
+plt.figure(2)
+plt.plot(t,xxseat)
+plt.plot(t,xxseat,color = 'b', label = 'Static displacement seat')
+plt.xlabel('t')
+plt.title("$x$")
+plt.legend()
+plt.xlim([0, 6])
+plt.figure(3)
+plt.plot(t,x1seat)
+plt.plot(t,x1seat,color = 'b', label = 'Sine input seat')
+plt.xlabel('t')
+plt.title("$x$")
+plt.legend()
+plt.xlim([0, 6])
+# Plot Results mass of car seat and person
+plt.figure(1)
+plt.plot(t,xseatp)
+plt.plot(t,xseatp,color = 'y', label = 'Unit pulse seat person')
+plt.xlabel('t')
+plt.title("$x$")
+plt.legend()
+plt.xlim([0, 6])
+plt.figure(2)
+plt.plot(t,xxseatp)
+plt.plot(t,xxseatp,color = 'y', label = 'Static displacement seat person')
+plt.xlabel('t')
+plt.title("$x$")
+plt.legend()
+plt.xlim([0, 6])
+plt.figure(3)
+plt.plot(t,x1seatp)
+plt.plot(t,x1seatp,color = 'y', label = 'Sine input seat person')
+plt.xlabel('t')
+plt.title("$x$")
+plt.legend()
+plt.xlim([0, 6])
+plt.ylim([-0.1, 0.1])
